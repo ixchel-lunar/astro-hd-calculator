@@ -1,5 +1,7 @@
 # Astrology + Human Design Calculator
 
+*Original tool by [Ixchel Lunar](https://github.com/ixchel-lunar)*
+
 If this tool is useful to your research or practice, a small contribution helps keep it maintained and free for everyone.
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-support%20this%20work-FFDD00?style=flat&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/decolonize_time)
