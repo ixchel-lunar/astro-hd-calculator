@@ -2,6 +2,7 @@
 
 import { useState, FormEvent } from 'react';
 import { CityAutocomplete } from '@/components/CityAutocomplete';
+import { formatChartText } from '@/lib/chart-text';
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
 
@@ -14,6 +15,7 @@ interface PlanetPoint {
   hd:         { gate: number; line: number };
   label:      string;
   formatted:  string;
+  retrograde?: boolean;
 }
 
 interface HDPlanet {
@@ -31,9 +33,16 @@ interface CalcResult {
     timezone:    string;
   };
   astrology: {
+    planets:    Record<string, PlanetPoint>;
+    ascendant:  PlanetPoint;
+    mc:         PlanetPoint;
     sun:        PlanetPoint;
     moon:       PlanetPoint;
-    ascendant:  PlanetPoint;
+    fortuna:    PlanetPoint;
+    spirit:     PlanetPoint;
+    lunation:   { phase: string; phaseName: string; phaseDescription: string; angle: string };
+    isDay:      boolean;
+    chartType:  string;
     chartRuler: PlanetPoint | null;
     houseCusps: Array<{ house: number; sign: string; degree: number }>;
   };
@@ -59,6 +68,12 @@ interface CalcResult {
 function fmtDeg(p: PlanetPoint) {
   return `${p.degree}° ${p.minute}' ${p.sign}  (House ${p.house})`;
 }
+
+const ASTRO_PLANET_ORDER = [
+  'Sun', 'Moon', 'Mercury', 'Venus', 'Mars',
+  'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto',
+  'Chiron', 'Black Moon Lilith', 'North Node',
+];
 
 function fmtOffset(offset: number) {
   const sign = offset >= 0 ? '+' : '−';
@@ -105,41 +120,196 @@ function Card({ children }: { children: React.ReactNode }) {
   );
 }
 
+// ─── PLANET TABLE ─────────────────────────────────────────────────────────────
+
+const PLANET_ORDER = [
+  'Sun', 'Earth', 'Moon', 'North Node', 'South Node',
+  'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn',
+  'Uranus', 'Neptune', 'Pluto',
+];
+
+function PlanetTable({
+  planets,
+  label,
+  accentColor,
+}: {
+  planets: Record<string, HDPlanet>;
+  label: string;
+  accentColor: string;
+}) {
+  const rows = PLANET_ORDER.filter(name => planets[name]);
+  return (
+    <div style={{ flex: 1, minWidth: 0 }}>
+      <p style={{ fontSize: 12, letterSpacing: '0.1em', textTransform: 'uppercase', color: accentColor, marginBottom: 12 }}>
+        {label}
+      </p>
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+        <thead>
+          <tr>
+            <th style={{ textAlign: 'left', color: 'var(--text-muted)', fontWeight: 400, paddingBottom: 6, paddingRight: 12 }}>Planet</th>
+            <th style={{ textAlign: 'center', color: 'var(--text-muted)', fontWeight: 400, paddingBottom: 6, paddingRight: 12 }}>Gate</th>
+            <th style={{ textAlign: 'center', color: 'var(--text-muted)', fontWeight: 400, paddingBottom: 6 }}>Line</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(name => {
+            const p = planets[name];
+            return (
+              <tr key={name} style={{ borderTop: '1px solid var(--border)' }}>
+                <td style={{ padding: '6px 12px 6px 0', color: 'var(--text-label)' }}>{name}</td>
+                <td style={{ padding: '6px 12px 6px 0', textAlign: 'center', color: accentColor, fontWeight: 600 }}>{p.gate}</td>
+                <td style={{ padding: '6px 0', textAlign: 'center', color: 'var(--text-muted)' }}>.{p.line}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// ─── COPY BUTTON ──────────────────────────────────────────────────────────────
+
+async function copyToClipboard(text: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    // Older browsers / non-secure contexts: fall back to a hidden textarea.
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+  }
+}
+
+function CopyChartButton({ result }: { result: CalcResult }) {
+  const [copied, setCopied] = useState(false);
+
+  async function handleCopy() {
+    await copyToClipboard(formatChartText(result));
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleCopy}
+      style={{
+        padding: '9px 18px',
+        background: copied ? 'var(--surface)' : 'var(--accent)',
+        color: copied ? 'var(--text)' : 'var(--bg)',
+        border: copied ? '1px solid var(--border)' : '1px solid transparent',
+        borderRadius: 4,
+        fontSize: 14,
+        fontWeight: 600,
+        cursor: 'pointer',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {copied ? 'Copied ✓' : 'Copy chart data'}
+    </button>
+  );
+}
+
 // ─── RESULTS ──────────────────────────────────────────────────────────────────
 
 function Results({ result }: { result: CalcResult }) {
   const { location, astrology, humanDesign: hd } = result;
 
-  const personalityOnly = hd.personalityGates.filter(g => !hd.designGates.includes(g)).sort((a, b) => a - b);
-  const designOnly      = hd.designGates.filter(g => !hd.personalityGates.includes(g)).sort((a, b) => a - b);
-  const both            = hd.personalityGates.filter(g => hd.designGates.includes(g)).sort((a, b) => a - b);
-
   return (
     <div style={{ marginTop: 48 }}>
       <hr className="divider" />
 
+      {/* Copy chart — one click, plain text, paste anywhere */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 24 }}>
+        <p style={{ fontSize: 12, color: 'var(--text-muted)', flex: 1, minWidth: 200 }}>
+          Copies the full chart below as plain text, ready to paste anywhere.
+        </p>
+        <CopyChartButton result={result} />
+      </div>
+
       {/* Location */}
       <SectionLabel>Location resolved</SectionLabel>
       <Card>
-        <Row label="Place"     value={location.displayName} />
-        <Row label="Latitude"  value={location.latitude} />
-        <Row label="Longitude" value={location.longitude} />
-        {location.timezone && <Row label="Timezone" value={location.timezone} />}
+        <Row label="Place"      value={location.displayName} />
+        <Row label="Latitude"   value={location.latitude} />
+        <Row label="Longitude"  value={location.longitude} />
+        {location.timezone && <Row label="Timezone"   value={location.timezone} />}
         <Row label="UTC offset" value={fmtOffset(location.utcOffset)} />
       </Card>
 
       {/* Astrology */}
       <SectionLabel>Astrology</SectionLabel>
       <Card>
-        <Row label="Sun"       value={fmtDeg(astrology.sun)} />
-        <Row label="Moon"      value={fmtDeg(astrology.moon)} />
-        <Row label="Ascendant" value={fmtDeg(astrology.ascendant)} />
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+          <thead>
+            <tr>
+              <th style={{ textAlign: 'left', color: 'var(--text-muted)', fontWeight: 400, paddingBottom: 8, paddingRight: 16 }}>Planet</th>
+              <th style={{ textAlign: 'left', color: 'var(--text-muted)', fontWeight: 400, paddingBottom: 8, paddingRight: 16 }}>Sign</th>
+              <th style={{ textAlign: 'left', color: 'var(--text-muted)', fontWeight: 400, paddingBottom: 8, paddingRight: 16 }}>Degree</th>
+              <th style={{ textAlign: 'center', color: 'var(--text-muted)', fontWeight: 400, paddingBottom: 8 }}>House</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ASTRO_PLANET_ORDER.filter(n => astrology.planets[n]).map(name => {
+              const p = astrology.planets[name];
+              return (
+                <tr key={name} style={{ borderTop: '1px solid var(--border)' }}>
+                  <td style={{ padding: '7px 16px 7px 0', color: 'var(--text-label)' }}>
+                    {name}{p.retrograde ? ' R' : ''}
+                  </td>
+                  <td style={{ padding: '7px 16px 7px 0', color: 'var(--accent)' }}>{p.sign}</td>
+                  <td style={{ padding: '7px 16px 7px 0', color: 'var(--text)' }}>{p.degree}° {p.minute}&apos; {p.second}&quot;</td>
+                  <td style={{ padding: '7px 0', textAlign: 'center', color: 'var(--text-muted)' }}>{p.house}</td>
+                </tr>
+              );
+            })}
+            {/* Ascendant */}
+            <tr style={{ borderTop: '1px solid var(--border)' }}>
+              <td style={{ padding: '7px 16px 7px 0', color: 'var(--text-label)' }}>Ascendant</td>
+              <td style={{ padding: '7px 16px 7px 0', color: 'var(--accent)' }}>{astrology.ascendant.sign}</td>
+              <td style={{ padding: '7px 16px 7px 0', color: 'var(--text)' }}>{astrology.ascendant.degree}° {astrology.ascendant.minute}&apos; {astrology.ascendant.second}&quot;</td>
+              <td style={{ padding: '7px 0', textAlign: 'center', color: 'var(--text-muted)' }}>—</td>
+            </tr>
+            {/* MC */}
+            <tr style={{ borderTop: '1px solid var(--border)' }}>
+              <td style={{ padding: '7px 16px 7px 0', color: 'var(--text-label)' }}>Midheaven (MC)</td>
+              <td style={{ padding: '7px 16px 7px 0', color: 'var(--accent)' }}>{astrology.mc.sign}</td>
+              <td style={{ padding: '7px 16px 7px 0', color: 'var(--text)' }}>{astrology.mc.degree}° {astrology.mc.minute}&apos; {astrology.mc.second}&quot;</td>
+              <td style={{ padding: '7px 0', textAlign: 'center', color: 'var(--text-muted)' }}>—</td>
+            </tr>
+            {/* Lot of Fortune */}
+            <tr style={{ borderTop: '1px solid var(--border)' }}>
+              <td style={{ padding: '7px 16px 7px 0', color: 'var(--text-label)' }}>Lot of Fortune</td>
+              <td style={{ padding: '7px 16px 7px 0', color: 'var(--accent)' }}>{astrology.fortuna.sign}</td>
+              <td style={{ padding: '7px 16px 7px 0', color: 'var(--text)' }}>{astrology.fortuna.degree}° {astrology.fortuna.minute}&apos; {astrology.fortuna.second}&quot;</td>
+              <td style={{ padding: '7px 0', textAlign: 'center', color: 'var(--text-muted)' }}>{astrology.fortuna.house}</td>
+            </tr>
+            {/* Lot of Spirit */}
+            <tr style={{ borderTop: '1px solid var(--border)' }}>
+              <td style={{ padding: '7px 16px 7px 0', color: 'var(--text-label)' }}>Lot of Spirit</td>
+              <td style={{ padding: '7px 16px 7px 0', color: 'var(--accent)' }}>{astrology.spirit.sign}</td>
+              <td style={{ padding: '7px 16px 7px 0', color: 'var(--text)' }}>{astrology.spirit.degree}° {astrology.spirit.minute}&apos; {astrology.spirit.second}&quot;</td>
+              <td style={{ padding: '7px 0', textAlign: 'center', color: 'var(--text-muted)' }}>{astrology.spirit.house}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p style={{ color: 'var(--text-muted)', fontSize: 13, marginTop: 14 }}>
+          {astrology.chartType} · Moon phase: {astrology.lunation.phaseName} ({astrology.lunation.phaseDescription})
+        </p>
         {astrology.chartRuler && (
-          <Row label="Chart ruler" value={`${astrology.chartRuler.label} — ${fmtDeg(astrology.chartRuler)}`} />
+          <p style={{ color: 'var(--text-muted)', fontSize: 13, marginTop: 6 }}>
+            Chart ruler ({astrology.chartRuler.label}): {fmtDeg(astrology.chartRuler)}
+          </p>
         )}
       </Card>
 
-      {/* Human Design */}
+      {/* Human Design — overview */}
       <SectionLabel>Human Design</SectionLabel>
       <Card>
         <Row label="Type"      value={hd.type} />
@@ -161,15 +331,15 @@ function Results({ result }: { result: CalcResult }) {
         />
       </Card>
 
+      {/* Planet tables — Personality + Design side by side */}
       <Card>
-        <p style={{ color: 'var(--text-muted)', fontSize: 12, marginBottom: 14 }}>
-          Gates are listed by number. Personality = conscious (black); Design = unconscious (red); Both = defined in both charts.
+        <p style={{ color: 'var(--text-muted)', fontSize: 12, marginBottom: 20 }}>
+          Personality = conscious (birth moment) · Design = unconscious (Sun 88° before birth)
         </p>
-        {both.length > 0 && (
-          <Row label="Both charts"  value={both.join(', ')} />
-        )}
-        <Row label="Personality"    value={personalityOnly.length > 0 ? personalityOnly.join(', ') : '—'} />
-        <Row label="Design"         value={designOnly.length > 0 ? designOnly.join(', ') : '—'} />
+        <div style={{ display: 'flex', gap: 32, flexWrap: 'wrap' }}>
+          <PlanetTable planets={hd.personalityPlanets} label="Personality (conscious)" accentColor="var(--accent)" />
+          <PlanetTable planets={hd.designPlanets}      label="Design (unconscious)"    accentColor="#c07070" />
+        </div>
       </Card>
     </div>
   );
