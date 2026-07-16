@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
     if (tzRes.ok) {
       const tzData = await tzRes.json();
       timezone = tzData.timeZone || '';
-      if (timezone) utcOffset = getOffsetFromTimezone(timezone, date);
+      if (timezone) utcOffset = getOffsetFromTimezone(timezone, date, time);
     }
   } catch { /* fallback to longitude estimate */ }
 
@@ -82,9 +82,16 @@ export async function POST(req: NextRequest) {
       timezone,
     },
     astrology: {
+      planets:    chart.planets,
+      ascendant:  chart.ascendant,
+      mc:         chart.mc,
       sun:        chart.sun,
       moon:       chart.moon,
-      ascendant:  chart.ascendant,
+      fortuna:    chart.fortuna,
+      spirit:     chart.spirit,
+      lunation:   chart.lunation,
+      isDay:      chart.isDay,
+      chartType:  chart.chartType,
       chartRuler: chart.chartRuler,
       houseCusps: chart.houseCusps,
     },
