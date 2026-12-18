@@ -1,10 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getOffsetFromTimezone } from '@/lib/geocode';
+import { enforceRateLimit } from '@/lib/ratelimit';
 import { parseCoordinates } from '@/lib/coordinates';
 
 export const runtime = 'nodejs';
 
 export async function GET(req: NextRequest) {
+  // Same limit as Continuum: 30 requests per minute per IP.
+  const limited = enforceRateLimit(req, 'geocode', 30, 60_000);
+  if (limited) return limited;
+
   const { searchParams } = req.nextUrl;
   const city    = searchParams.get('city')    || '';
   const country = searchParams.get('country') || '';

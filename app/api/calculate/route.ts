@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getOffsetFromTimezone } from '@/lib/geocode';
+import { enforceRateLimit } from '@/lib/ratelimit';
 import {
   parseCoordinates, parseBirthMoment,
   InvalidBirthCoordinatesError, InvalidBirthMomentError,
@@ -9,6 +10,10 @@ export const runtime = 'nodejs';
 export const maxDuration = 30;
 
 export async function POST(req: NextRequest) {
+  // Same limit as Continuum: 10 requests per minute per IP.
+  const limited = enforceRateLimit(req, 'calculate', 10, 60_000);
+  if (limited) return limited;
+
   let body;
   try {
     body = await req.json();
