@@ -1,28 +1,54 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getOffsetFromTimezone } from '@/lib/geocode';
+import {
+  parseCoordinates, parseBirthMoment,
+  InvalidBirthCoordinatesError, InvalidBirthMomentError,
+} from '@/lib/coordinates';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
 
 export async function POST(req: NextRequest) {
-  const body = await req.json();
-  const { date, time, city, state, country, lat: latParam, lng: lngParam } = body;
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'The request body must be JSON.' }, { status: 400 });
+  }
+  const { date, time, city, state, country, lat: latParam, lng: lngParam } = body ?? {};
 
   if (!date || !time || !city) {
     return NextResponse.json({ error: 'date, time, and city are required' }, { status: 400 });
   }
 
-  const [year, month, day] = (date as string).split('-').map(Number);
-  const [hour, minute]     = (time as string).split(':').map(Number);
+  let year: number, month: number, day: number, hour: number, minute: number;
+  try {
+    ({ year, month, day, hour, minute } = parseBirthMoment(date, time));
+  } catch (err) {
+    if (err instanceof InvalidBirthMomentError) {
+      return NextResponse.json({ error: err.message }, { status: 400 });
+    }
+    throw err;
+  }
 
   // ── 1. Resolve lat/lng ────────────────────────────────────────────────────
   let latitude:     number;
   let longitude:    number;
   let display_name: string;
 
-  if (latParam && lngParam) {
-    latitude     = parseFloat(latParam);
-    longitude    = parseFloat(lngParam);
+  // Test for presence, not truthiness: 0 is a real latitude (equator) and longitude (Greenwich).
+  const hasCoords = latParam !== undefined && latParam !== null && latParam !== ''
+                 && lngParam !== undefined && lngParam !== null && lngParam !== '';
+  if (hasCoords) {
+    // Client-supplied coordinates: a typo or garbage value must be a 400, not a wrong chart.
+    try {
+      ({ latitude, longitude } = parseCoordinates(latParam, lngParam));
+    } catch (err) {
+      if (err instanceof InvalidBirthCoordinatesError) {
+        return NextResponse.json({ error: err.message }, { status: 400 });
+      }
+      throw err;
+    }
     display_name = [city, state, country].filter(Boolean).join(', ');
   } else {
     const q      = encodeURIComponent([city, state, country].filter(Boolean).join(', '));
@@ -37,8 +63,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: `Location not found: "${city}"` }, { status: 404 });
     }
 
-    latitude     = parseFloat(nomData[0].lat);
-    longitude    = parseFloat(nomData[0].lon);
+    try {
+      ({ latitude, longitude } = parseCoordinates(nomData[0].lat, nomData[0].lon));
+    } catch (err) {
+      if (err instanceof InvalidBirthCoordinatesError) {
+        return NextResponse.json({ error: 'Geocoding returned invalid coordinates.' }, { status: 502 });
+      }
+      throw err;
+    }
     display_name = nomData[0].display_name;
   }
 
@@ -60,17 +92,25 @@ export async function POST(req: NextRequest) {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { calculateChart } = require('@/lib/astro-engine');
 
-  const chart = calculateChart({
-    year, month, day,
-    hour, minute, second: 0,
-    latitude, longitude, utcOffset,
-  });
-
-  // ── 4. Calculate Human Design ─────────────────────────────────────────────
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { calculateHD } = require('@/lib/hd-engine');
 
-  const hd = calculateHD(chart.julianDay);
+  let chart, hd;
+  try {
+    chart = calculateChart({
+      year, month, day,
+      hour, minute, second: 0,
+      latitude, longitude, utcOffset,
+    });
+    // ── 4. Calculate Human Design ───────────────────────────────────────────
+    hd = calculateHD(chart.julianDay);
+  } catch (err) {
+    console.error('Chart calculation failed:', err);
+    return NextResponse.json(
+      { error: 'The chart could not be calculated for this date and place.' },
+      { status: 500 },
+    );
+  }
 
   // ── 5. Return combined result ─────────────────────────────────────────────
   return NextResponse.json({

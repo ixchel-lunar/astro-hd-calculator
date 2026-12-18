@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getOffsetFromTimezone } from '@/lib/geocode';
+import { parseCoordinates } from '@/lib/coordinates';
 
 export const runtime = 'nodejs';
 
@@ -26,8 +27,12 @@ export async function GET(req: NextRequest) {
   }
 
   const { lat, lon, display_name } = nomData[0];
-  const latitude  = parseFloat(lat);
-  const longitude = parseFloat(lon);
+  let latitude: number, longitude: number;
+  try {
+    ({ latitude, longitude } = parseCoordinates(lat, lon));
+  } catch {
+    return NextResponse.json({ error: 'Geocoding returned invalid coordinates.' }, { status: 502 });
+  }
 
   // ── 2. timeapi.io: lat/lng → IANA timezone name ──────────────────────────
   let utcOffset = Math.round(longitude / 15); // fallback: longitude estimate
