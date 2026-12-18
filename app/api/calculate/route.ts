@@ -93,6 +93,7 @@ export async function POST(req: NextRequest) {
       isDay:      chart.isDay,
       chartType:  chart.chartType,
       chartRuler: chart.chartRuler,
+      chartRulers: chart.chartRulers,
       houseCusps: chart.houseCusps,
     },
     humanDesign: hd,

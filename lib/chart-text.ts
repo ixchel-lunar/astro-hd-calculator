@@ -40,6 +40,8 @@ export interface CalcResult {
     isDay:      boolean;
     chartType:  string;
     chartRuler: PlanetPoint | null;
+    /** Two entries for Scorpio, Aquarius and Pisces rising. */
+    chartRulers?: PlanetPoint[];
     houseCusps: Array<{ house: number; sign: string; degree: number }>;
   };
   humanDesign: {
@@ -117,8 +119,9 @@ export function formatChartText(result: CalcResult): string {
   }
   lines.push(`Ascendant: ${fmtPoint(a.ascendant, false)}`);
   lines.push(`Midheaven (MC): ${fmtPoint(a.mc, false)}`);
-  if (a.chartRuler) {
-    lines.push(`Chart ruler (${a.chartRuler.label}): ${fmtPoint(a.chartRuler)}`);
+  // Scorpio, Aquarius and Pisces rising have two chart rulers.
+  for (const r of a.chartRulers ?? (a.chartRuler ? [a.chartRuler] : [])) {
+    lines.push(`Chart ruler (${r.label}): ${fmtPoint(r)}`);
   }
   lines.push('');
   lines.push('HUMAN DESIGN');

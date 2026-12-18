@@ -44,6 +44,8 @@ interface CalcResult {
     isDay:      boolean;
     chartType:  string;
     chartRuler: PlanetPoint | null;
+    /** Two entries for Scorpio, Aquarius and Pisces rising. */
+    chartRulers?: PlanetPoint[];
     houseCusps: Array<{ house: number; sign: string; degree: number }>;
   };
   humanDesign: {
@@ -302,11 +304,11 @@ function Results({ result }: { result: CalcResult }) {
         <p style={{ color: 'var(--text-muted)', fontSize: 13, marginTop: 14 }}>
           {astrology.chartType} · Moon phase: {astrology.lunation.phaseName} ({astrology.lunation.phaseDescription})
         </p>
-        {astrology.chartRuler && (
-          <p style={{ color: 'var(--text-muted)', fontSize: 13, marginTop: 6 }}>
-            Chart ruler ({astrology.chartRuler.label}): {fmtDeg(astrology.chartRuler)}
+        {(astrology.chartRulers ?? (astrology.chartRuler ? [astrology.chartRuler] : [])).map(r => (
+          <p key={r.label} style={{ color: 'var(--text-muted)', fontSize: 13, marginTop: 6 }}>
+            Chart ruler ({r.label}): {fmtDeg(r)}
           </p>
-        )}
+        ))}
       </Card>
 
       {/* Human Design — overview */}
