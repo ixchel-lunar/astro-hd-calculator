@@ -4,6 +4,46 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-17
+
+### Added
+
+- **Two chart rulers for Scorpio, Aquarius and Pisces rising.** The API now returns
+  `chartRulers`, with the traditional ruler first: Mars and Pluto, Saturn and Uranus,
+  Jupiter and Neptune. The page and the copied chart data show both. `chartRuler` still
+  holds the first ruler, so older readers keep working.
+- **Open centers.** Human Design results now have an `openCenters` list: centers with no
+  active gate at all. `undefinedCenters` now holds only centers that have active gates but
+  no channel. Each of the nine centers is in exactly one of the three lists.
+- **Rate limits on the API.** `/api/calculate` accepts 10 requests a minute from each IP
+  address, and `/api/geocode` accepts 30. Over the limit, the API answers 429 with a
+  `Retry-After` header. The counts are kept in memory on each server instance.
+
+### Changed
+
+- **Node.js 24.** The app now requires Node.js 24.x (`engines`), because Node.js 20 has
+  reached end of life. On Vercel, the `engines` field selects the runtime.
+- **Birth years are limited to 1583 through 2999.** Dates are read as Gregorian, which is
+  wrong before the 1582 calendar reform, and the fallback ephemeris covers dates up to 3000.
+
+### Fixed
+
+- **Scorpio rising showed Saturn as the chart ruler.** It now shows Mars and Pluto.
+- **Births before 1800 or after 2399 crashed.** The bundled ephemeris files cover 1800 to
+  2399. Outside that range the Swiss Ephemeris uses its built-in Moshier ephemeris and
+  reports this as a warning. The engines read the warning as an error, dropped every
+  planet, and the Human Design step then failed with a 500 error. Those births now give a
+  full chart. Chiron is left out, because the Moshier ephemeris does not include it.
+- **Bad input gave wrong charts or bare 500 errors.** A malformed date or time, an
+  impossible date such as 1990-02-30, a latitude or longitude out of range or not a
+  number, and a body that is not JSON now each give a 400 error with a clear message.
+- **A latitude or longitude of 0 was treated as missing.** Births on the equator or the
+  Greenwich meridian now use the coordinates that were sent.
+- **A typed city without a picked suggestion gave "city is required".** The form now sends
+  the typed text, and the server looks up the place.
+- **The Design date search did not check for errors.** It now stops with a clear error
+  instead of returning a chart with empty Design gates.
+
 ## [2.0.0] - 2026-07-16
 
 ### Added
