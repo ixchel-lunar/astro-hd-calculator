@@ -151,8 +151,9 @@ export function CityAutocomplete({
         }}
       />
 
-      {/* Hidden inputs captured by FormData on submit */}
-      <input type="hidden" name={cityField}    value={selected?.name    ?? ''} />
+      {/* Hidden inputs captured by FormData on submit. With no suggestion picked, the typed text
+          goes as the city and lat/lng stay empty, so the server geocodes it. */}
+      <input type="hidden" name={cityField}    value={selected?.name    ?? query.trim()} />
       <input type="hidden" name={stateField}   value={selected?.state   ?? ''} />
       <input type="hidden" name={countryField} value={selected?.country ?? ''} />
       <input type="hidden" name={latField}     value={selected != null ? String(selected.lat) : ''} />

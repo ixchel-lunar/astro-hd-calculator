@@ -44,6 +44,8 @@ interface CalcResult {
     isDay:      boolean;
     chartType:  string;
     chartRuler: PlanetPoint | null;
+    /** Two entries for Scorpio, Aquarius and Pisces rising. */
+    chartRulers?: PlanetPoint[];
     houseCusps: Array<{ house: number; sign: string; degree: number }>;
   };
   humanDesign: {
@@ -56,6 +58,7 @@ interface CalcResult {
     profileName:        string;
     definedCenters:     string[];
     undefinedCenters:   string[];
+    openCenters?:       string[];
     personalityGates:   number[];
     designGates:        number[];
     personalityPlanets: Record<string, HDPlanet>;
@@ -302,11 +305,11 @@ function Results({ result }: { result: CalcResult }) {
         <p style={{ color: 'var(--text-muted)', fontSize: 13, marginTop: 14 }}>
           {astrology.chartType} · Moon phase: {astrology.lunation.phaseName} ({astrology.lunation.phaseDescription})
         </p>
-        {astrology.chartRuler && (
-          <p style={{ color: 'var(--text-muted)', fontSize: 13, marginTop: 6 }}>
-            Chart ruler ({astrology.chartRuler.label}): {fmtDeg(astrology.chartRuler)}
+        {(astrology.chartRulers ?? (astrology.chartRuler ? [astrology.chartRuler] : [])).map(r => (
+          <p key={r.label} style={{ color: 'var(--text-muted)', fontSize: 13, marginTop: 6 }}>
+            Chart ruler ({r.label}): {fmtDeg(r)}
           </p>
-        )}
+        ))}
       </Card>
 
       {/* Human Design — overview */}
@@ -329,6 +332,12 @@ function Results({ result }: { result: CalcResult }) {
           label="Undefined centers"
           value={hd.undefinedCenters.length > 0 ? hd.undefinedCenters.join(', ') : 'None'}
         />
+        {hd.openCenters && (
+          <Row
+            label="Open centers"
+            value={hd.openCenters.length > 0 ? hd.openCenters.join(', ') : 'None'}
+          />
+        )}
       </Card>
 
       {/* Planet tables — Personality + Design side by side */}

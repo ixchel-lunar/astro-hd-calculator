@@ -32,7 +32,7 @@ A self-contained Next.js app that calculates a natal astrology chart and Human D
 
 ## Requirements
 
-- Node.js 20.x
+- Node.js 24.x
 - npm 10+
 
 ---
@@ -81,7 +81,7 @@ These are open-source data from [astro.com](https://www.astro.com/swisseph/). Th
 
 This app is compatible with [Vercel](https://vercel.com). Because `sweph` is a native Node.js addon, it **requires the Node.js runtime** (not Edge). The `next.config.ts` already sets `serverExternalPackages: ['sweph']` to prevent bundling issues.
 
-On Vercel, set the Node.js version to 20.x in your project settings.
+On Vercel, set the Node.js version to 24.x in your project settings.
 
 ---
 
