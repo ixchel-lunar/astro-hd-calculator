@@ -58,6 +58,7 @@ interface CalcResult {
     profileName:        string;
     definedCenters:     string[];
     undefinedCenters:   string[];
+    openCenters?:       string[];
     personalityGates:   number[];
     designGates:        number[];
     personalityPlanets: Record<string, HDPlanet>;
@@ -331,6 +332,12 @@ function Results({ result }: { result: CalcResult }) {
           label="Undefined centers"
           value={hd.undefinedCenters.length > 0 ? hd.undefinedCenters.join(', ') : 'None'}
         />
+        {hd.openCenters && (
+          <Row
+            label="Open centers"
+            value={hd.openCenters.length > 0 ? hd.openCenters.join(', ') : 'None'}
+          />
+        )}
       </Card>
 
       {/* Planet tables — Personality + Design side by side */}

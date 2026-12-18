@@ -54,6 +54,7 @@ export interface CalcResult {
     profileName:        string;
     definedCenters:     string[];
     undefinedCenters:   string[];
+    openCenters?:       string[];
     personalityGates:   number[];
     designGates:        number[];
     personalityPlanets: Record<string, HDPlanet>;
@@ -132,7 +133,8 @@ export function formatChartText(result: CalcResult): string {
   lines.push(`Not-Self: ${hd.notSelf}`);
   lines.push(`Aura: ${hd.aura}`);
   lines.push(`Defined centers: ${hd.definedCenters.length > 0 ? hd.definedCenters.join(', ') : 'None (Reflector)'}`);
-  lines.push(`Undefined centers: ${hd.undefinedCenters.length > 0 ? hd.undefinedCenters.join(', ') : 'None'}`);
+  lines.push(`Undefined centers (active gates, no channel): ${hd.undefinedCenters.length > 0 ? hd.undefinedCenters.join(', ') : 'None'}`);
+  if (hd.openCenters) lines.push(`Open centers (no active gates): ${hd.openCenters.length > 0 ? hd.openCenters.join(', ') : 'None'}`);
   lines.push('');
   lines.push('PERSONALITY GATES (conscious, birth moment)');
   lines.push(fmtGates(hd.personalityPlanets));
